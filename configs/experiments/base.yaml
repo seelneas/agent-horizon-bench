@@ -1,0 +1,25 @@
+# Core experiment settings
+
+environment:
+  name: ledger
+  max_steps: 60
+  max_errors: 8
+
+seeds:
+  development: [1000, 1001, 1002, 1003, 1004]
+  test: [0, 1, 2, 3, 4]
+
+experiment:
+  conditions:
+    - baseline
+    - validation_retry
+    - verification
+    - compaction
+    - majority_voting
+
+  paired_tasks: true
+  random_seed: 42
+
+logging:
+  format: jsonl
+  save_raw_transcripts: true

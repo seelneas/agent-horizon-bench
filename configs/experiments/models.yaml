@@ -1,0 +1,19 @@
+models:
+  small:
+    provider: openai_compatible
+    model_id: YOUR_SMALL_MODEL_ID
+    enabled: false
+
+  medium:
+    provider: openai_compatible
+    model_id: YOUR_MEDIUM_MODEL_ID
+    enabled: false
+
+  large:
+    provider: openai_compatible
+    model_id: YOUR_LARGE_MODEL_ID
+    enabled: false
+
+budget:
+  max_usd: 0.00
+  stop_if_exceeded: true

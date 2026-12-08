@@ -1,0 +1,9 @@
+openai 
+numpy 
+pandas 
+scipy 
+matplotlib 
+pyyaml 
+jsonschema 
+tqdm 
+pytest
