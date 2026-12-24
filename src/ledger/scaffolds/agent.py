@@ -1,34 +1,64 @@
 
-"""Deterministic mock agent for controlled experiments."""
+"""Mock agents that act from public task information."""
 
 from copy import deepcopy
 
 
-class MockAgent:
-    """
-    A deterministic agent that can introduce controlled errors.
+def action_from_public_input(step, balances):
+    """Construct an action using only the public instruction and balances."""
+    if step.kind == "deposit":
+        return {
+            "type": "deposit",
+            "account": step.account,
+            "amount": step.amount,
+        }
 
-    error_steps uses zero-based indices.
-    Example: {2, 5} introduces errors at operations 3 and 6.
-    """
+    if step.kind == "withdraw":
+        return {
+            "type": "withdraw",
+            "account": step.account,
+            "amount": step.amount,
+        }
+
+    if step.kind == "transfer":
+        return {
+            "type": "transfer",
+            "from": step.account,
+            "to": step.target,
+            "amount": step.amount,
+        }
+
+    if step.kind == "balance_check":
+        return {
+            "type": "balance_check",
+            "account": step.account,
+            "expected_balance": balances[step.account],
+        }
+
+    raise ValueError(f"Unknown step kind: {step.kind}")
+
+
+class MockAgent:
+    """Produces actions from public instructions, with optional injected errors."""
 
     def __init__(self, error_steps=None, error_type="wrong_amount"):
         self.error_steps = set(error_steps or [])
         self.error_type = error_type
 
-    def act(self, expected_action, step_index):
-        """Generate an action for the current instruction."""
+    def act(self, step, balances, step_index):
+        action = action_from_public_input(step, balances)
 
-        action = deepcopy(expected_action)
+        if step_index in self.error_steps:
+            action = self.inject_error(action)
 
-        if step_index not in self.error_steps:
-            return action
+        return action
+
+    def inject_error(self, action):
+        action = deepcopy(action)
 
         if self.error_type == "wrong_amount":
             if "amount" in action:
                 action["amount"] += 1
-            elif "expected_balance" in action:
-                action["expected_balance"] += 1
 
         elif self.error_type == "wrong_account":
             if "account" in action:
@@ -41,32 +71,30 @@ class MockAgent:
                 )
 
         elif self.error_type == "wrong_type":
-            action["type"] = "invalid_operation"
+            action["type"] = "invalid"
 
         else:
-            raise ValueError(
-                f"Unsupported error type: {self.error_type}"
-            )
+            raise ValueError(f"Unknown error type: {self.error_type}")
 
         return action
 
 
 class RetryAwareMockAgent:
-    """Produces a malformed first response, then a valid response."""
+    """Injects an error on the first attempt, then returns a valid action."""
 
-    def __init__(self, malformed_steps=None):
-        self.malformed_steps = set(malformed_steps or [])
+    def __init__(self, error_steps=None, malformed_steps = None, error_type="wrong_amount"):
+        self.error_steps = set(error_steps or malformed_steps or [])
+        self.error_type = error_type
         self.attempts = {}
 
-    def act(self, expected_action, step_index):
-        from copy import deepcopy
-
+    def act(self, step, balances, step_index):
         attempt = self.attempts.get(step_index, 0)
         self.attempts[step_index] = attempt + 1
 
-        action = deepcopy(expected_action)
+        action = action_from_public_input(step, balances)
 
-        if step_index in self.malformed_steps and attempt == 0:
-            action.pop(next(iter(action)))
+        if step_index in self.error_steps and attempt == 0:
+            helper = MockAgent(error_type=self.error_type)
+            action = helper.inject_error(action)
 
         return action

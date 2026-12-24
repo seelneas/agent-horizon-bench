@@ -1,3 +1,4 @@
+from src.ledger.scaffolds.verifier import verify_action
 
 """Scaffolding techniques for Ledger agents."""
 
@@ -42,6 +43,66 @@ class ValidationScaffold:
                 return action
 
             self.validation_failures += 1
+
+            if attempt < self.max_retries:
+                self.retry_count += 1
+
+        return last_action
+
+
+class VerificationScaffold:
+    """Verify an action before allowing it to reach the environment."""
+
+    def __init__(self, agent, max_retries=1):
+        self.agent = agent
+        self.max_retries = max_retries
+        self.retry_count = 0
+        self.verification_failures = 0
+
+    def act(self, expected_action, step_index, step, balances):
+        last_action = None
+
+        for attempt in range(self.max_retries + 1):
+            action = self.agent.act(expected_action, step_index)
+            last_action = action
+
+            if verify_action(action, step, balances):
+                return action
+
+            self.verification_failures += 1
+
+            if attempt < self.max_retries:
+                self.retry_count += 1
+
+        return last_action
+
+
+
+class VerificationScaffold:
+    """Checks candidate actions and retries incorrect ones."""
+
+    def __init__(self, agent, max_retries=1):
+        self.agent = agent
+        self.max_retries = max_retries
+        self.retry_count = 0
+        self.verification_failures = 0
+
+    def act(self, step, balances, step_index):
+        last_action = None
+
+        for attempt in range(self.max_retries + 1):
+            action = self.agent.act(
+                step,
+                balances.copy(),
+                step_index,
+            )
+
+            last_action = action
+
+            if verify_action(action, step, balances):
+                return action
+
+            self.verification_failures += 1
 
             if attempt < self.max_retries:
                 self.retry_count += 1
