@@ -49,3 +49,24 @@ class MockAgent:
             )
 
         return action
+
+
+class RetryAwareMockAgent:
+    """Produces a malformed first response, then a valid response."""
+
+    def __init__(self, malformed_steps=None):
+        self.malformed_steps = set(malformed_steps or [])
+        self.attempts = {}
+
+    def act(self, expected_action, step_index):
+        from copy import deepcopy
+
+        attempt = self.attempts.get(step_index, 0)
+        self.attempts[step_index] = attempt + 1
+
+        action = deepcopy(expected_action)
+
+        if step_index in self.malformed_steps and attempt == 0:
+            action.pop(next(iter(action)))
+
+        return action
