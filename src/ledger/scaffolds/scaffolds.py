@@ -1,12 +1,14 @@
-from src.ledger.scaffolds.verifier import verify_action
 
 """Scaffolding techniques for Ledger agents."""
 
-from copy import deepcopy
+from src.ledger.scaffolds.verifier import (
+    verify_action,
+    derive_expected_action,
+)
 
 
 def validate_action(action, expected):
-    """Validate the structure and data types of an action."""
+    """Validate action structure and data types."""
 
     if not isinstance(action, dict):
         return False
@@ -15,9 +17,7 @@ def validate_action(action, expected):
         return False
 
     for key, expected_value in expected.items():
-        actual_value = action[key]
-
-        if type(actual_value) is not type(expected_value):
+        if type(action[key]) is not type(expected_value):
             return False
 
     return True
@@ -32,14 +32,20 @@ class ValidationScaffold:
         self.retry_count = 0
         self.validation_failures = 0
 
-    def act(self, expected_action, step_index):
+    def act(self, step, balances, step_index):
+        expected_schema = derive_expected_action(step, balances)
         last_action = None
 
         for attempt in range(self.max_retries + 1):
-            action = self.agent.act(expected_action, step_index)
+            action = self.agent.act(
+                step,
+                balances.copy(),
+                step_index,
+            )
+
             last_action = action
 
-            if validate_action(action, expected_action):
+            if validate_action(action, expected_schema):
                 return action
 
             self.validation_failures += 1
@@ -51,35 +57,7 @@ class ValidationScaffold:
 
 
 class VerificationScaffold:
-    """Verify an action before allowing it to reach the environment."""
-
-    def __init__(self, agent, max_retries=1):
-        self.agent = agent
-        self.max_retries = max_retries
-        self.retry_count = 0
-        self.verification_failures = 0
-
-    def act(self, expected_action, step_index, step, balances):
-        last_action = None
-
-        for attempt in range(self.max_retries + 1):
-            action = self.agent.act(expected_action, step_index)
-            last_action = action
-
-            if verify_action(action, step, balances):
-                return action
-
-            self.verification_failures += 1
-
-            if attempt < self.max_retries:
-                self.retry_count += 1
-
-        return last_action
-
-
-
-class VerificationScaffold:
-    """Checks candidate actions and retries incorrect ones."""
+    """Verify candidate actions and retry incorrect ones."""
 
     def __init__(self, agent, max_retries=1):
         self.agent = agent

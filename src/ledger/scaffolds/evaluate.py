@@ -1,10 +1,10 @@
 
-"""Evaluate an agent using only public task information."""
+"""Evaluate agents with optional execution-context management."""
 
 import time
 
 
-def evaluate_episode(env, agent):
+def evaluate_episode(env, agent, context_manager=None):
     start_time = time.perf_counter()
 
     successful_steps = 0
@@ -14,19 +14,34 @@ def evaluate_episode(env, agent):
     while not env.done:
         step_index = env.current_step
         public_step = env.steps[step_index]
-
-        # Give the agent only the public instruction and a snapshot
-        # of the current account balances.
         public_balances = env.balances.copy()
 
-        action = agent.act(
-            public_step,
-            public_balances,
-            step_index,
-        )
+        if context_manager is None:
+            action = agent.act(
+                public_step,
+                public_balances,
+                step_index,
+            )
+        else:
+            public_context = context_manager.get_context()
+
+            action = agent.act(
+                public_step,
+                public_balances,
+                step_index,
+                public_context,
+            )
 
         result = env.step(action)
         correct = result["correct"]
+
+        if context_manager is not None:
+            context_manager.add(
+                step_index,
+                public_step,
+                action,
+                result,
+            )
 
         if correct:
             successful_steps += 1
@@ -50,7 +65,7 @@ def evaluate_episode(env, agent):
             break
         error_free_prefix += 1
 
-    return {
+    results = {
         "total_steps": total_steps,
         "successful_steps": successful_steps,
         "error_count": errors,
@@ -64,3 +79,16 @@ def evaluate_episode(env, agent):
         "latency_seconds": latency,
         "final_balances": env.balances.copy(),
     }
+
+    if context_manager is not None:
+        sizes = agent.context_sizes
+
+        results.update({
+            "context_compactions": context_manager.compaction_count,
+            "mean_context_size": (
+                sum(sizes) / len(sizes) if sizes else 0
+            ),
+            "max_context_size": max(sizes, default=0),
+        })
+
+    return results
