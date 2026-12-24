@@ -79,11 +79,18 @@ class MockAgent:
         return action
 
 
-class RetryAwareMockAgent:
-    """Injects an error on the first attempt, then returns a valid action."""
 
-    def __init__(self, error_steps=None, malformed_steps = None, error_type="wrong_amount"):
-        self.error_steps = set(error_steps or malformed_steps or [])
+class RetryAwareMockAgent:
+    """Injects a first-attempt error, then returns a valid action."""
+
+    def __init__(
+        self,
+        error_steps=None,
+        malformed_steps=None,
+        error_type="wrong_amount",
+    ):
+        self.error_steps = set(error_steps or [])
+        self.malformed_steps = set(malformed_steps or [])
         self.error_type = error_type
         self.attempts = {}
 
@@ -93,7 +100,38 @@ class RetryAwareMockAgent:
 
         action = action_from_public_input(step, balances)
 
-        if step_index in self.error_steps and attempt == 0:
+        if attempt == 0 and step_index in self.malformed_steps:
+            # Remove a required field to create a schema error.
+            action.pop(next(iter(action)))
+
+        elif attempt == 0 and step_index in self.error_steps:
+            # Inject a semantic error.
+            helper = MockAgent(error_type=self.error_type)
+            action = helper.inject_error(action)
+
+        return action
+
+
+
+class ContextAwareMockAgent:
+    """Mock agent that receives public execution context."""
+
+    def __init__(self, error_steps=None, error_type="wrong_amount"):
+        self.error_steps = set(error_steps or [])
+        self.error_type = error_type
+        self.context_sizes = []
+
+    def act(self, step, balances, step_index, context):
+        # Record the amount of context received at each step.
+        context_size = (
+            len(context["recent_history"])
+            + (1 if context["summary"] is not None else 0)
+        )
+        self.context_sizes.append(context_size)
+
+        action = action_from_public_input(step, balances)
+
+        if step_index in self.error_steps:
             helper = MockAgent(error_type=self.error_type)
             action = helper.inject_error(action)
 
