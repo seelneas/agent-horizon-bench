@@ -7,3 +7,4 @@ __pycache__/
 results/raw/
 runs/
 .ipynb_checkpoints/
+.DS_Store
