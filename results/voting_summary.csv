@@ -1,0 +1,5 @@
+length,condition,episodes,mean_step_accuracy,task_success_rate,mean_error_free_prefix,mean_errors,mean_latency,mean_votes,mean_ties
+30,baseline,20,0.8416666666666668,0.0,4.9,4.75,0.00015336465003196,30.0,0.0
+30,majority_voting,20,0.9266666666666667,0.1,10.0,2.2,0.00038419995016732,90.0,1.85
+60,baseline,20,0.8333333333333334,0.0,4.9,10.0,0.000268493749717845,60.0,0.0
+60,majority_voting,20,0.9291666666666666,0.05,11.7,4.25,0.00066606674990902,180.0,3.8
