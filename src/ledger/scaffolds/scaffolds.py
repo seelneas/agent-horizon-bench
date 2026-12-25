@@ -1,3 +1,5 @@
+from collections import Counter
+from copy import deepcopy
 
 """Scaffolding techniques for Ledger agents."""
 
@@ -86,3 +88,57 @@ class VerificationScaffold:
                 self.retry_count += 1
 
         return last_action
+
+
+class MajorityVotingScaffold:
+    """Select the most frequently generated candidate action."""
+
+    def __init__(self, agents, num_candidates=3):
+        if len(agents) < num_candidates:
+            raise ValueError("Not enough agents for the requested candidates.")
+
+        self.agents = agents
+        self.num_candidates = num_candidates
+        self.vote_count = 0
+        self.tie_count = 0
+
+    def act(self, step, balances, step_index):
+        candidates = []
+
+        for agent in self.agents[:self.num_candidates]:
+            action = agent.act(
+                step,
+                balances.copy(),
+                step_index,
+            )
+            candidates.append(action)
+
+        self.vote_count += len(candidates)
+
+        # Convert actions into comparable representations.
+        counts = Counter(
+            repr(sorted(action.items())) if isinstance(action, dict)
+            else repr(action)
+            for action in candidates
+        )
+
+        highest_votes = max(counts.values())
+        winners = [
+            action_key
+            for action_key, count in counts.items()
+            if count == highest_votes
+        ]
+
+        if len(winners) > 1:
+            self.tie_count += 1
+
+        # Deterministic tie-breaking: choose the first candidate
+        # among those receiving the highest number of votes.
+        for candidate in candidates:
+            key = (
+                repr(sorted(candidate.items()))
+                if isinstance(candidate, dict)
+                else repr(candidate)
+            )
+            if key in winners:
+                return deepcopy(candidate)
