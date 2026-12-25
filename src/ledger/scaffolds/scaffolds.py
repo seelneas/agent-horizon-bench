@@ -142,3 +142,53 @@ class MajorityVotingScaffold:
             )
             if key in winners:
                 return deepcopy(candidate)
+
+
+class CombinedScaffold:
+    """Combine majority voting, schema validation, and verification."""
+
+    def __init__(
+        self,
+        agents,
+        num_candidates=3,
+        max_retries=1,
+    ):
+        if len(agents) < num_candidates:
+            raise ValueError("Not enough agents for the requested candidates.")
+
+        self.voting = MajorityVotingScaffold(
+            agents=agents,
+            num_candidates=num_candidates,
+        )
+
+        self.max_retries = max_retries
+        self.validation_failures = 0
+        self.verification_failures = 0
+        self.retry_count = 0
+
+    def act(self, step, balances, step_index):
+        expected_schema = derive_expected_action(step, balances)
+        last_action = None
+
+        for attempt in range(self.max_retries + 1):
+            action = self.voting.act(
+                step,
+                balances,
+                step_index,
+            )
+
+            last_action = action
+
+            if not validate_action(action, expected_schema):
+                self.validation_failures += 1
+
+            elif not verify_action(action, step, balances):
+                self.verification_failures += 1
+
+            else:
+                return action
+
+            if attempt < self.max_retries:
+                self.retry_count += 1
+
+        return last_action
