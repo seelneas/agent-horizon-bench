@@ -2,6 +2,8 @@
 """Mock agents that act from public task information."""
 
 from copy import deepcopy
+import random
+
 
 
 def action_from_public_input(step, balances):
@@ -136,3 +138,26 @@ class ContextAwareMockAgent:
             action = helper.inject_error(action)
 
         return action
+
+class NoisyMockAgent:
+    """Mock agent that produces independently sampled action errors."""
+
+    def __init__(self, error_probability=0.2, seed=42):
+        self.error_probability = error_probability
+        self.rng = random.Random(seed)
+
+    def act(self, step, balances, step_index):
+        action = action_from_public_input(step, balances)
+
+        if self.rng.random() < self.error_probability:
+            error_type = self.rng.choice([
+                "wrong_amount",
+                "wrong_account",
+                "wrong_type",
+            ])
+
+            helper = MockAgent(error_type=error_type)
+            action = helper.inject_error(action)
+
+        return action
+
