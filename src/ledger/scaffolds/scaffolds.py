@@ -192,3 +192,47 @@ class CombinedScaffold:
                 self.retry_count += 1
 
         return last_action
+
+
+class VotingVerificationScaffold:
+    """Combine majority voting with semantic verification and retry."""
+
+    def __init__(
+        self,
+        agents,
+        num_candidates=3,
+        max_retries=1,
+    ):
+        if len(agents) < num_candidates:
+            raise ValueError("Not enough agents for the requested candidates.")
+
+        self.voting = MajorityVotingScaffold(
+            agents=agents,
+            num_candidates=num_candidates,
+        )
+
+        self.max_retries = max_retries
+        self.verification_failures = 0
+        self.retry_count = 0
+
+    def act(self, step, balances, step_index):
+        last_action = None
+
+        for attempt in range(self.max_retries + 1):
+            action = self.voting.act(
+                step,
+                balances,
+                step_index,
+            )
+
+            last_action = action
+
+            if verify_action(action, step, balances):
+                return action
+
+            self.verification_failures += 1
+
+            if attempt < self.max_retries:
+                self.retry_count += 1
+
+        return last_action
