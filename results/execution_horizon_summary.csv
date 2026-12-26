@@ -1,0 +1,11 @@
+length,condition,episodes,mean_horizon,median_horizon,max_horizon,full_success_rate
+30,baseline,20,4.9,2.0,25,0.0
+30,combined,20,25.3,30.0,30,75.0
+30,majority_voting,20,10.0,5.5,30,10.0
+30,validation,20,4.9,2.0,25,0.0
+30,verification,20,21.9,30.0,30,60.0
+60,baseline,20,4.9,2.0,25,0.0
+60,combined,20,47.15,60.0,60,70.0
+60,majority_voting,20,11.7,5.5,60,5.0
+60,validation,20,4.9,2.0,25,0.0
+60,verification,20,34.65,38.0,60,25.0
