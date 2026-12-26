@@ -16,6 +16,7 @@ from src.ledger.scaffolds.scaffolds import (
     VerificationScaffold,
     MajorityVotingScaffold,
     CombinedScaffold,
+    VotingVerificationScaffold,
 )
 from src.ledger.scaffolds.evaluate import evaluate_episode
 
@@ -27,30 +28,35 @@ NUM_CANDIDATES = 3
 MAX_RETRIES = 1
 
 
-def make_agents(seed, count=1):
+
+def make_agents(seed, count=1, error_probability=ERROR_PROBABILITY):
     return [
         NoisyMockAgent(
-            error_probability=ERROR_PROBABILITY,
+            error_probability=error_probability,
             seed=seed * 100 + i,
         )
         for i in range(count)
     ]
 
 
-def run_episode(seed, length, condition):
+
+def run_episode(seed, length, condition, error_probability=ERROR_PROBABILITY):
     initial_balances, steps = make_task(seed=seed, length=length)
     env = LedgerEnv(initial_balances, steps)
 
     agents = make_agents(
-        seed,
-        NUM_CANDIDATES if condition in (
-            "majority_voting",
-            "combined",
-        ) else 1,
-    )
+    seed,
+    NUM_CANDIDATES if condition in (
+        "majority_voting",
+        "voting_verification",
+        "combined",
+    ) else 1,
+    error_probability=error_probability,
+)
 
     if condition == "baseline":
         agent = agents[0]
+
 
     elif condition == "validation":
         agent = ValidationScaffold(
@@ -69,7 +75,12 @@ def run_episode(seed, length, condition):
             agents,
             num_candidates=NUM_CANDIDATES,
         )
-
+    elif condition == "voting_verification":
+        agent = VotingVerificationScaffold(
+            agents,
+            num_candidates=NUM_CANDIDATES,
+            max_retries=MAX_RETRIES,
+        )
     elif condition == "combined":
         agent = CombinedScaffold(
             agents,
@@ -116,31 +127,46 @@ def run_episode(seed, length, condition):
     return results
 
 
+
 def main():
     all_results = []
+
+    error_probabilities = [0.05, 0.10, 0.20, 0.30]
 
     conditions = [
         "baseline",
         "validation",
         "verification",
         "majority_voting",
+        "voting_verification",
         "combined",
     ]
 
-    for length in LENGTHS:
-        for seed in SEEDS:
-            for condition in conditions:
-                result = run_episode(seed, length, condition)
-                all_results.append(result)
+    for error_probability in error_probabilities:
+        for length in LENGTHS:
+            for seed in SEEDS:
+                for condition in conditions:
+                    result = run_episode(
+                        seed,
+                        length,
+                        condition,
+                        error_probability=error_probability,
+                    )
 
-                print(
-                    f"Length={length} | Seed={seed} | "
-                    f"Condition={condition} | "
-                    f"Accuracy={result['step_accuracy']:.3f} | "
-                    f"Success={result['task_success']}"
-                )
+                    result["error_probability"] = error_probability
+                    all_results.append(result)
 
-    output_path = Path("results/combined_experiment_results.csv")
+                    print(
+                        f"Noise={error_probability:.2f} | "
+                        f"Length={length} | Seed={seed} | "
+                        f"Condition={condition} | "
+                        f"Accuracy={result['step_accuracy']:.3f} | "
+                        f"Success={result['task_success']}"
+                    )
+
+    output_path = Path(
+        "results/error_probability_experiments.csv"
+    )
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
     with output_path.open("w", newline="") as file:
