@@ -161,3 +161,77 @@ class NoisyMockAgent:
 
         return action
 
+
+
+
+
+class CorrelatedNoisyMockAgent:
+    """Mock agent with controlled pairwise error correlation."""
+
+    def __init__(
+        self,
+        error_probability=0.2,
+        correlation=0.0,
+        seed=42,
+        shared_schedule=None,
+        shared_error_types=None,
+        shared_mode_schedule=None,
+    ):
+        if not 0 <= error_probability <= 1:
+            raise ValueError("error_probability must be between 0 and 1")
+
+        if not 0 <= correlation <= 1:
+            raise ValueError("correlation must be between 0 and 1")
+
+        self.error_probability = error_probability
+        self.correlation = correlation
+        self.rng = random.Random(seed)
+
+        self.shared_schedule = shared_schedule or {}
+        self.shared_error_types = shared_error_types or {}
+        self.shared_mode_schedule = shared_mode_schedule or {}
+
+    def act(self, step, balances, step_index):
+        action = action_from_public_input(step, balances)
+
+        use_shared = self.shared_mode_schedule.get(step_index, False)
+
+        if use_shared:
+            make_error = self.shared_schedule.get(step_index, False)
+        else:
+            make_error = (
+                self.rng.random() < self.error_probability
+            )
+
+        if make_error:
+            if use_shared:
+                error_type = self.shared_error_types.get(
+                    step_index, "wrong_amount"
+                )
+            else:
+                error_type = self.rng.choice([
+                    "wrong_amount",
+                    "wrong_account",
+                    "wrong_type",
+                ])
+
+            if error_type == "wrong_amount":
+                if "amount" in action:
+                    action["amount"] += 1
+                elif "expected_balance" in action:
+                    action["expected_balance"] += 1
+
+            elif error_type == "wrong_account":
+                if "account" in action:
+                    action["account"] = (
+                        "B" if action["account"] == "A" else "A"
+                    )
+                elif "from" in action:
+                    action["from"] = (
+                        "B" if action["from"] == "A" else "A"
+                    )
+
+            elif error_type == "wrong_type":
+                action["type"] = "invalid"
+
+        return action
