@@ -290,4 +290,4 @@ Computed per episode in `src/ledger/scaffolds/evaluate.py`:
 
 ## License
 
-Released under the [MIT License](LICENSE). Copyright © 2026 Selamawit Elias.
+Released under the [MIT License](LICENSE). 
